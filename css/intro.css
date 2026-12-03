@@ -5,15 +5,15 @@
 .i-hide{opacity:0;visibility:hidden}
 
 /* Laboratorio */
-.i-bg{position:absolute;inset:0 0 144px;background:url('../assets/lab.png') center top/cover no-repeat;image-rendering:pixelated;filter:brightness(.96)}
+.i-bg{position:absolute;inset:0 0 144px;background:url('../assets/lab.png') 72% top/cover no-repeat;image-rendering:pixelated;filter:brightness(.92)}
 .i-stage{position:absolute;inset:0 0 156px}
 
 /* Personajes */
-.i-oak,.i-trainer{position:absolute;bottom:14%;width:128px;height:128px;object-fit:contain;z-index:2;transition:left .5s ease,opacity .5s,visibility .5s;
-  filter:drop-shadow(0 6px 4px #0006)}
+.i-oak,.i-trainer{position:absolute;bottom:26%;width:120px;height:120px;object-fit:contain;z-index:2;transition:left .5s ease,opacity .5s,visibility .5s;
+  filter:drop-shadow(0 8px 3px #0006)}
 .i-oak{right:2%}
 .i-trainer{left:2%}.i-trainer.is-near{left:18%}
-.i-poke{position:absolute;left:50%;bottom:20%;height:124px;width:auto;transform:translateX(-50%);z-index:4;transition:left .5s ease;filter:drop-shadow(0 6px 4px #0005)}
+.i-poke{position:absolute;left:50%;bottom:26%;height:120px;width:auto;transform:translateX(-50%);z-index:4;transition:left .5s ease;filter:drop-shadow(0 6px 4px #0005)}
 .i-poke.is-near{left:60%}
 .is-hop{animation:hop .45s ease-in-out infinite}
 .i-poke.is-hop{animation-delay:.12s}
@@ -23,7 +23,7 @@
 @keyframes pop{from{scale:0;opacity:0}to{scale:1;opacity:1}}
 
 /* Pokéball cinemática y selector de iniciales */
-.i-center-ball{position:absolute;left:50%;bottom:26%;width:72px;height:72px;object-fit:contain;transform:translateX(-50%);z-index:4;filter:drop-shadow(0 6px 4px #0006)}
+.i-center-ball{position:absolute;left:50%;bottom:28%;width:72px;height:72px;object-fit:contain;transform:translateX(-50%);z-index:4;filter:drop-shadow(0 6px 4px #0006)}
 .i-center-ball.is-open{animation:wobble .55s}
 @keyframes wobble{20%{rotate:-18deg}40%{rotate:16deg}60%{rotate:-10deg}80%{rotate:6deg}}
 .i-starters{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
@@ -32,11 +32,11 @@
 .i-starter-btn:active{translate:0 3px;box-shadow:none}
 
 /* Partículas, Delibird, Pokédex */
-.i-part{position:absolute;bottom:42%;z-index:6;font-size:20px;pointer-events:none;text-shadow:0 1px 0 #0006;animation:floatUp 1.2s ease-out forwards}
+.i-part{position:absolute;bottom:44%;z-index:6;font-size:20px;pointer-events:none;text-shadow:0 1px 0 #0006;animation:floatUp 1.2s ease-out forwards}
 @keyframes floatUp{from{translate:0 0;opacity:1;scale:.6}to{translate:var(--dx) -120px;opacity:0;scale:1.3}}
-.i-deli{position:absolute;left:50%;top:6%;transform:translateX(-50%);z-index:5}
-.i-deli img{display:block;height:110px;width:auto}
-.i-gift{position:absolute;right:-28px;bottom:-4px;font-size:34px;animation:hop .8s ease-in-out infinite}
+.i-deli{position:absolute;left:50%;bottom:28%;transform:translateX(-50%);z-index:5}
+.i-deli img.i-deli-spr{display:block;height:110px;width:auto}
+.i-gift{position:absolute;right:-34px;bottom:0;width:42px;height:42px;image-rendering:pixelated;animation:hop .8s ease-in-out infinite}
 .i-dex{position:absolute;right:20%;bottom:34%;width:48px;height:64px;z-index:5;border-radius:6px;border:3px solid #5e0b0b;background:linear-gradient(160deg,#e0413a,#8f1414);box-shadow:0 4px 0 #0004}
 .i-dex::before{content:"";position:absolute;left:6px;top:6px;width:16px;height:16px;border-radius:50%;border:2px solid #ddd;background:radial-gradient(circle at 35% 30%,#fff,#4cc3ff 40%,#1d7fe0)}
 .i-dex::after{content:"";position:absolute;left:6px;right:6px;bottom:8px;height:20px;border-radius:3px;border:2px solid #222;background:#9dffc8}

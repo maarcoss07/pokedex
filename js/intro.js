@@ -30,6 +30,8 @@
   const TRAINER = ['....hhhh....','...hhhhhh...','..hhhhhhhh..','..hhssssshh.','..hskssksh..','...ssssss...','....ssss....','..aaaaaaaa..','.aaaaaaaaaa.','.saaaaaaaas.','.saaaaaaaas.','..aaaaaaaa..','..pppppppp..','..ppp..ppp..','..ppp..ppp..','..kkk..kkk..'];
   const OAK = ['...gggggg...','..gggggggg..','..ggsssssg..','..gskssksg..','...ssssss...','....ssss....','..wwwwwwww..','.wwwwwwwwww.','.swwwwwwwws.','.swwwwwwwws.','.wwwwwwwwww.','..wwwwwwww..','..wwwwwwww..','..bbb..bbb..','..bbb..bbb..','..kkk..kkk..'];
   const OAK_PAL = { g: '#b0b0b8', s: '#f2c9a0', k: '#1a1a1a', w: '#f4f6fa', b: '#7a5a3a' };
+  const GIFT = ['...kk..kk...','..kyykkyyk..','..koykkyok..','.kkkkkkkkkk.','.krrryyrrrk.','.kdddyydddk.','.kkkkkkkkkk.','..krryyrrk..','..krryyrrk..','..kddyyddk..','..kddyyddk..','..kkkkkkkk..'];
+  const GIFT_PAL = { k: '#2b1b17', r: '#e53935', d: '#b71c1c', y: '#ffd54f', o: '#f57f17' };
   const PAL = {
     red:   { h: '#2b2b2b', a: '#d62828', s: '#f2c9a0', p: '#2f4a8a' },
     blue:  { h: '#6b3f1d', a: '#1d7fe0', s: '#f2c9a0', p: '#3b3b4f' },
@@ -38,7 +40,7 @@
   function pix(grid, pal) {
     let r = '';
     grid.forEach((row, y) => [...row].forEach((c, x) => { if (pal[c]) r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[c]}"/>`; }));
-    return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 16" shape-rendering="crispEdges">${r}</svg>`);
+    return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${grid[0].length} ${grid.length}" shape-rendering="crispEdges">${r}</svg>`);
   }
   const skinSrc = (s) => s.image || pix(TRAINER, { k: '#1a1a1a', ...(PAL[s.id] || PAL.red) });
   const oakSrc = () => C.oakImage || pix(OAK, OAK_PAL);
@@ -222,7 +224,7 @@
     <div class="i-stage">
       <img class="i-oak i-hide" alt=""><img class="i-trainer i-hide" alt=""><img class="i-poke i-hide" alt="">
       <img class="i-center-ball i-hide" src="assets/pokeball.png" alt="">
-      <div class="i-deli i-hide"><img alt=""><span class="i-gift">🎁</span></div>
+      <div class="i-deli i-hide"><img class="i-deli-spr" alt=""><img class="i-gift" alt=""></div>
       <div class="i-dex i-hide"></div>
     </div>
     <div class="i-ui"></div>
@@ -235,8 +237,9 @@
     layer.innerHTML = TEMPLATE; layer.classList.remove('is-leaving'); layer.hidden = false;
     const $ = (s) => layer.querySelector(s);
     q = { stage: $('.i-stage'), oak: $('.i-oak'), trainer: $('.i-trainer'), poke: $('.i-poke'), ball: $('.i-center-ball'),
-      deli: $('.i-deli'), deliImg: $('.i-deli img'), dex: $('.i-dex'), ui: $('.i-ui'), dialog: $('.i-dialog'), txt: $('.i-dialog p'),
+      deli: $('.i-deli'), deliImg: $('.i-deli-spr'), dex: $('.i-dex'), ui: $('.i-ui'), dialog: $('.i-dialog'), txt: $('.i-dialog p'),
       arrow: $('.i-arrow'), snow: $('.i-snow'), flash: $('.i-flash'), pause: $('.i-pause') };
+    $('.i-gift').src = pix(GIFT, GIFT_PAL);
     D = {};
     q.dialog.onclick = () => { if (D.typing) D.finish(); else if (D.next) D.next(); };
     run().catch((err) => { console.error(err); finish(); });
