@@ -45,8 +45,15 @@
   const skinSrc = (s) => s.image || pix(TRAINER, { k: '#1a1a1a', ...(PAL[s.id] || PAL.red) });
   const oakSrc = () => C.oakImage || pix(OAK, OAK_PAL);
   function loadSprite(img, id) {
-    img.onerror = () => { img.onerror = null; img.src = url(C.sprite.png, id); };
-    img.src = url(C.sprite.gif, id);
+    return new Promise((res) => {
+      img.removeAttribute('src');
+      img.onload = () => res();
+      img.onerror = () => {
+        img.onerror = () => res();
+        img.src = url(C.sprite.png, id);
+      };
+      img.src = url(C.sprite.gif, id);
+    });
   }
   const show = (el) => el.classList.remove('i-hide');
   const hide = (el) => el.classList.add('i-hide');
@@ -136,10 +143,13 @@
 
   /* ---------- Escenas ---------- */
   async function inspect(st) {
+    const ready = loadSprite(q.poke, st.id);
     show(q.ball); q.ball.classList.add('is-open');
-    await sleep(550); await flash();
+    await sleep(550);
+    await Promise.race([ready, sleep(2000)]);
+    await flash();
     q.ball.classList.remove('is-open'); hide(q.ball);
-    loadSprite(q.poke, st.id); show(q.poke); q.poke.classList.add('is-pop'); cry(st.id);
+    show(q.poke); q.poke.classList.add('is-pop'); cry(st.id);
     await sleep(450);
     [q.trainer, q.poke].forEach((e) => e.classList.add('is-near', 'is-hop'));
     const t = setInterval(burst, 170);
@@ -149,6 +159,7 @@
     [q.trainer, q.poke].forEach((e) => e.classList.remove('is-near', 'is-hop'));
     await sleep(350); await flash();
     q.poke.classList.remove('is-pop'); hide(q.poke);
+    q.poke.removeAttribute('src');
   }
   function pause(st) {
     return new Promise((res) => {
@@ -176,7 +187,7 @@
     await say('¡Qué buen aspecto! Y ahora dime, ¿cómo te llamas?', false);
     S.name = await askName();
     await say('¡Así que te llamas {name}!');
-    await say('¡Hoy comienza tu aventura como Entrenador/a Pokémon, {name}!');
+    await say('¡Hoy comienza tu aventura como Entrenador Pokémon, {name}!');
     // C · Presentación cinemática de iniciales
     await say('Sobre esa mesa hay tres Pokéballs. ¡Deja que te presente a los tres iniciales!');
     for (const s of st) {
