@@ -1,0 +1,84 @@
+/* ===== Intro estilo GBA/DS ===== */
+#intro-layer{position:absolute;inset:0;z-index:50;overflow:hidden;background:#1a1a2a;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;transition:opacity .9s ease}
+#intro-layer.is-leaving{opacity:0;pointer-events:none}
+#intro-layer img{image-rendering:pixelated;-webkit-user-drag:none;user-select:none}
+.i-hide{opacity:0;visibility:hidden}
+
+/* Laboratorio */
+.i-wall{position:absolute;inset:0 0 42% 0;background:repeating-linear-gradient(90deg,#0000 0 47px,#0001 47px 48px),linear-gradient(#e6eef6,#cfdbe8)}
+.i-wall::before{content:"";position:absolute;left:6%;top:14%;width:34%;height:46%;border:6px solid #6b4423;
+  background:linear-gradient(#6b4423 0 0) 0 33%/100% 4px no-repeat,linear-gradient(#6b4423 0 0) 0 66%/100% 4px no-repeat,
+  repeating-linear-gradient(90deg,#c0392b 0 6px,#2980b9 6px 12px,#f1c40f 12px 18px,#27ae60 18px 24px),#8a6a44}
+.i-wall::after{content:"";position:absolute;right:8%;top:16%;width:26%;height:34%;border:6px solid #6b4423;background:linear-gradient(#9fd8ff,#e3f4ff)}
+.i-floor{position:absolute;inset:58% 0 0;background:repeating-conic-gradient(#cdbb9f 0 25%,#bba98c 0 50%) 0 0/48px 48px;box-shadow:inset 0 6px 0 #0002}
+.i-stage{position:absolute;inset:0 0 156px}
+
+/* Personajes */
+.i-oak,.i-trainer{position:absolute;bottom:24%;width:84px;height:112px;z-index:2;transition:left .5s ease,opacity .5s,visibility .5s;
+  filter:drop-shadow(2px 0 0 #2b2f45) drop-shadow(-2px 0 0 #2b2f45) drop-shadow(0 2px 0 #2b2f45) drop-shadow(0 -2px 0 #2b2f45)}
+.i-oak{right:7%}
+.i-trainer{left:6%}.i-trainer.is-near{left:22%}
+.i-poke{position:absolute;left:50%;bottom:31%;height:128px;width:auto;transform:translateX(-50%);z-index:4;transition:left .5s ease}
+.i-poke.is-near{left:57%}
+.is-hop{animation:hop .45s ease-in-out infinite}
+.i-poke.is-hop{animation-delay:.12s}
+.i-oak.is-jump{animation:hop .3s ease 3}
+.is-pop{animation:pop .45s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes hop{50%{translate:0 -16px}}
+@keyframes pop{from{scale:0;opacity:0}to{scale:1;opacity:1}}
+
+/* Mesa y Pokéballs */
+.i-table{position:absolute;left:5%;right:5%;bottom:10px;height:92px;z-index:3;background:linear-gradient(#a9743d 0 14px,#7d5128 14px);border:4px solid #4a2d12;border-radius:6px;box-shadow:0 6px 0 #0003}
+.i-balls{position:absolute;left:0;right:0;top:-34px;display:flex;justify-content:space-around;padding:0 14%}
+.i-ball{position:relative;width:46px;height:46px;padding:0;border-radius:50%;border:4px solid #222;cursor:pointer;
+  background:linear-gradient(#e53935 0 46%,#222 46% 54%,#f7f7f7 54%);transition:transform .15s}
+.i-ball::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:#fff;border:3px solid #222}
+.i-ball:active{transform:scale(.92)}
+.i-ball.is-seen{box-shadow:0 0 0 3px #ffd84a,0 0 12px #ffd84a}
+.i-ball.is-open{animation:wobble .5s}
+@keyframes wobble{20%{rotate:-18deg}40%{rotate:16deg}60%{rotate:-10deg}80%{rotate:6deg}}
+
+/* Partículas, Delibird, Pokédex */
+.i-part{position:absolute;bottom:42%;z-index:6;font-size:20px;pointer-events:none;text-shadow:0 1px 0 #0006;animation:floatUp 1.2s ease-out forwards}
+@keyframes floatUp{from{translate:0 0;opacity:1;scale:.6}to{translate:var(--dx) -120px;opacity:0;scale:1.3}}
+.i-deli{position:absolute;left:50%;top:6%;transform:translateX(-50%);z-index:5}
+.i-deli img{display:block;height:110px;width:auto}
+.i-gift{position:absolute;right:-28px;bottom:-4px;font-size:34px;animation:hop .8s ease-in-out infinite}
+.i-dex{position:absolute;right:20%;bottom:34%;width:48px;height:64px;z-index:5;border-radius:6px;border:3px solid #5e0b0b;background:linear-gradient(160deg,#e0413a,#8f1414);box-shadow:0 4px 0 #0004}
+.i-dex::before{content:"";position:absolute;left:6px;top:6px;width:16px;height:16px;border-radius:50%;border:2px solid #ddd;background:radial-gradient(circle at 35% 30%,#fff,#4cc3ff 40%,#1d7fe0)}
+.i-dex::after{content:"";position:absolute;left:6px;right:6px;bottom:8px;height:20px;border-radius:3px;border:2px solid #222;background:#9dffc8}
+.i-dex.is-give{animation:give 1s ease-in-out both}
+@keyframes give{0%{translate:0 0;scale:.2;opacity:0}30%{translate:0 -30px;scale:1;opacity:1}100%{translate:-210px 20px;scale:1;opacity:1}}
+
+/* Caja de diálogo */
+.i-dialog{position:absolute;left:10px;right:10px;bottom:max(12px,env(safe-area-inset-bottom));height:132px;z-index:20;padding:14px 18px;overflow:hidden;cursor:pointer;
+  background:#fff;color:#2b2f45;border:4px solid #4a5a8a;border-radius:10px;box-shadow:inset 0 0 0 3px #dfe6f5,0 4px 0 #0005}
+.i-dialog p{font-size:1.02rem;font-weight:700;line-height:1.45;white-space:pre-line}
+.i-arrow{position:absolute;right:14px;bottom:8px;color:#d9534f;animation:iblink .7s steps(2) infinite}
+@keyframes iblink{50%{opacity:0}}
+
+/* Paneles de interacción */
+.i-ui{position:absolute;inset:0 0 156px;z-index:15;display:flex;justify-content:center;align-items:flex-start;padding-top:18px;pointer-events:none}
+.i-panel{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px;background:#fffe;border:4px solid #4a5a8a;border-radius:10px;box-shadow:0 4px 0 #0005}
+.i-panel.i-row{flex-direction:row}
+.i-skins{display:flex;gap:10px}
+.i-skin{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;background:#fff;color:#2b2f45;border:3px solid #9aa5c4;border-radius:8px;font:700 .8rem ui-monospace,monospace;cursor:pointer}
+.i-skin img{width:48px;height:64px}
+.i-skin.is-sel{border-color:#f0a000;background:#fff3c4;translate:0 -3px}
+.i-input{width:210px;padding:10px;font:800 1.1rem ui-monospace,monospace;text-align:center;text-transform:uppercase;color:#2b2f45;background:#fff;border:3px solid #4a5a8a;border-radius:6px}
+.i-btn{padding:10px 20px;font:800 1rem ui-monospace,monospace;color:#2b2f45;background:#fff;border:3px solid #4a5a8a;border-radius:8px;box-shadow:0 3px 0 #4a5a8a;cursor:pointer}
+.i-btn:active{translate:0 3px;box-shadow:none}
+
+/* Pausa, nieve, flash */
+.i-pause{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:28px;text-align:center;color:#fff;
+  background:radial-gradient(circle at 50% 35%,var(--c,#345),#0d1020 80%);transition:opacity .4s,visibility .4s}
+.i-pause img{height:160px;width:auto;filter:drop-shadow(0 0 18px #fff8);animation:hop 1s ease-in-out infinite}
+.i-pause p{max-width:320px;font-size:1.1rem;font-weight:800;line-height:1.5;text-shadow:0 2px 0 #0008}
+.i-snow{position:absolute;inset:0;z-index:18;overflow:hidden;pointer-events:none}
+.i-snow i{position:absolute;top:-12px;width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:.85;animation:snow var(--d) linear var(--w) infinite}
+@keyframes snow{to{translate:var(--x) 110dvh}}
+.i-flash{position:absolute;inset:0;z-index:40;background:#fff;opacity:0;pointer-events:none}
+.i-flash.is-on{animation:iflash .55s ease-out}
+@keyframes iflash{0%{opacity:.95}100%{opacity:0}}
+
+@media(prefers-reduced-motion:reduce){.i-snow i,.i-part,.i-arrow,.is-hop,.i-gift{animation:none}}
