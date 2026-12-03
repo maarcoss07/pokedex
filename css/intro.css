@@ -5,21 +5,16 @@
 .i-hide{opacity:0;visibility:hidden}
 
 /* Laboratorio */
-.i-wall{position:absolute;inset:0 0 42% 0;background:repeating-linear-gradient(90deg,#0000 0 47px,#0001 47px 48px),linear-gradient(#e6eef6,#cfdbe8)}
-.i-wall::before{content:"";position:absolute;left:6%;top:14%;width:34%;height:46%;border:6px solid #6b4423;
-  background:linear-gradient(#6b4423 0 0) 0 33%/100% 4px no-repeat,linear-gradient(#6b4423 0 0) 0 66%/100% 4px no-repeat,
-  repeating-linear-gradient(90deg,#c0392b 0 6px,#2980b9 6px 12px,#f1c40f 12px 18px,#27ae60 18px 24px),#8a6a44}
-.i-wall::after{content:"";position:absolute;right:8%;top:16%;width:26%;height:34%;border:6px solid #6b4423;background:linear-gradient(#9fd8ff,#e3f4ff)}
-.i-floor{position:absolute;inset:58% 0 0;background:repeating-conic-gradient(#cdbb9f 0 25%,#bba98c 0 50%) 0 0/48px 48px;box-shadow:inset 0 6px 0 #0002}
+.i-bg{position:absolute;inset:0 0 144px;background:url('../assets/lab.png') center top/cover no-repeat;image-rendering:pixelated;filter:brightness(.96)}
 .i-stage{position:absolute;inset:0 0 156px}
 
 /* Personajes */
-.i-oak,.i-trainer{position:absolute;bottom:24%;width:84px;height:112px;z-index:2;transition:left .5s ease,opacity .5s,visibility .5s;
-  filter:drop-shadow(2px 0 0 #2b2f45) drop-shadow(-2px 0 0 #2b2f45) drop-shadow(0 2px 0 #2b2f45) drop-shadow(0 -2px 0 #2b2f45)}
-.i-oak{right:7%}
-.i-trainer{left:6%}.i-trainer.is-near{left:22%}
-.i-poke{position:absolute;left:50%;bottom:31%;height:128px;width:auto;transform:translateX(-50%);z-index:4;transition:left .5s ease}
-.i-poke.is-near{left:57%}
+.i-oak,.i-trainer{position:absolute;bottom:14%;width:128px;height:128px;object-fit:contain;z-index:2;transition:left .5s ease,opacity .5s,visibility .5s;
+  filter:drop-shadow(0 6px 4px #0006)}
+.i-oak{right:2%}
+.i-trainer{left:2%}.i-trainer.is-near{left:18%}
+.i-poke{position:absolute;left:50%;bottom:20%;height:124px;width:auto;transform:translateX(-50%);z-index:4;transition:left .5s ease;filter:drop-shadow(0 6px 4px #0005)}
+.i-poke.is-near{left:60%}
 .is-hop{animation:hop .45s ease-in-out infinite}
 .i-poke.is-hop{animation-delay:.12s}
 .i-oak.is-jump{animation:hop .3s ease 3}
@@ -27,16 +22,14 @@
 @keyframes hop{50%{translate:0 -16px}}
 @keyframes pop{from{scale:0;opacity:0}to{scale:1;opacity:1}}
 
-/* Mesa y Pokéballs */
-.i-table{position:absolute;left:5%;right:5%;bottom:10px;height:92px;z-index:3;background:linear-gradient(#a9743d 0 14px,#7d5128 14px);border:4px solid #4a2d12;border-radius:6px;box-shadow:0 6px 0 #0003}
-.i-balls{position:absolute;left:0;right:0;top:-34px;display:flex;justify-content:space-around;padding:0 14%}
-.i-ball{position:relative;width:46px;height:46px;padding:0;border-radius:50%;border:4px solid #222;cursor:pointer;
-  background:linear-gradient(#e53935 0 46%,#222 46% 54%,#f7f7f7 54%);transition:transform .15s}
-.i-ball::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:#fff;border:3px solid #222}
-.i-ball:active{transform:scale(.92)}
-.i-ball.is-seen{box-shadow:0 0 0 3px #ffd84a,0 0 12px #ffd84a}
-.i-ball.is-open{animation:wobble .5s}
+/* Pokéball cinemática y selector de iniciales */
+.i-center-ball{position:absolute;left:50%;bottom:26%;width:72px;height:72px;object-fit:contain;transform:translateX(-50%);z-index:4;filter:drop-shadow(0 6px 4px #0006)}
+.i-center-ball.is-open{animation:wobble .55s}
 @keyframes wobble{20%{rotate:-18deg}40%{rotate:16deg}60%{rotate:-10deg}80%{rotate:6deg}}
+.i-starters{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.i-starter-btn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 10px;min-width:92px;background:#fff;color:#2b2f45;border:3px solid #4a5a8a;border-radius:8px;box-shadow:0 3px 0 #4a5a8a;font:800 .8rem ui-monospace,monospace;cursor:pointer}
+.i-starter-btn img{width:52px;height:52px;object-fit:contain}
+.i-starter-btn:active{translate:0 3px;box-shadow:none}
 
 /* Partículas, Delibird, Pokédex */
 .i-part{position:absolute;bottom:42%;z-index:6;font-size:20px;pointer-events:none;text-shadow:0 1px 0 #0006;animation:floatUp 1.2s ease-out forwards}
@@ -63,7 +56,7 @@
 .i-panel.i-row{flex-direction:row}
 .i-skins{display:flex;gap:10px}
 .i-skin{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;background:#fff;color:#2b2f45;border:3px solid #9aa5c4;border-radius:8px;font:700 .8rem ui-monospace,monospace;cursor:pointer}
-.i-skin img{width:48px;height:64px}
+.i-skin img{width:64px;height:64px;object-fit:contain}
 .i-skin.is-sel{border-color:#f0a000;background:#fff3c4;translate:0 -3px}
 .i-input{width:210px;padding:10px;font:800 1.1rem ui-monospace,monospace;text-align:center;text-transform:uppercase;color:#2b2f45;background:#fff;border:3px solid #4a5a8a;border-radius:6px}
 .i-btn{padding:10px 20px;font:800 1rem ui-monospace,monospace;color:#2b2f45;background:#fff;border:3px solid #4a5a8a;border-radius:8px;box-shadow:0 3px 0 #4a5a8a;cursor:pointer}

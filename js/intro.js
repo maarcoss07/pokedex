@@ -106,7 +106,16 @@
     p.innerHTML = opts.map((o, i) => `<button class="i-btn" data-i="${i}">${o}</button>`).join('');
     p.onclick = (e) => { const b = e.target.closest('button'); if (b) { blip(660); p.remove(); res(+b.dataset.i); } };
   });
-  const pickBall = () => new Promise((res) => { D.ball = res; });
+  const pickStarter = (list) => new Promise((res) => {
+    const p = panel();
+    p.innerHTML = '<div class="i-starters">' + list.map((s) =>
+      `<button class="i-starter-btn" data-id="${s.id}"><img src="${url(C.sprite.png, s.id)}" alt=""><span>${s.name}</span></button>`
+    ).join('') + '</div>';
+    p.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (b) { blip(660); p.remove(); res(list.find((s) => s.id === +b.dataset.id)); }
+    };
+  });
 
   /* ---------- Efectos ---------- */
   async function flash() {
@@ -125,8 +134,9 @@
 
   /* ---------- Escenas ---------- */
   async function inspect(st) {
-    const ball = q.balls.querySelector(`[data-id="${st.id}"]`);
-    ball.classList.add('is-open'); await flash(); ball.classList.remove('is-open');
+    show(q.ball); q.ball.classList.add('is-open');
+    await sleep(550); await flash();
+    q.ball.classList.remove('is-open'); hide(q.ball);
     loadSprite(q.poke, st.id); show(q.poke); q.poke.classList.add('is-pop'); cry(st.id);
     await sleep(450);
     [q.trainer, q.poke].forEach((e) => e.classList.add('is-near', 'is-hop'));
@@ -135,9 +145,8 @@
     await say(st.description);
     clearInterval(t);
     [q.trainer, q.poke].forEach((e) => e.classList.remove('is-near', 'is-hop'));
-    await sleep(400); await flash();
+    await sleep(350); await flash();
     q.poke.classList.remove('is-pop'); hide(q.poke);
-    ball.classList.add('is-seen');
   }
   function pause(st) {
     return new Promise((res) => {
@@ -166,20 +175,16 @@
     S.name = await askName();
     await say('¡Así que te llamas {name}!');
     await say('¡Hoy comienza tu aventura como Entrenador/a Pokémon, {name}!');
-    // C · Presentación de iniciales
-    show(q.table);
-    await say('Sobre esta mesa hay tres Pokéballs. Cada una guarda un Pokémon inicial.');
-    const seen = new Set();
-    while (seen.size < st.length) {
-      await say(seen.size ? 'Toca otra Pokéball.' : 'Toca una Pokéball para ver qué hay dentro.', false);
-      const id = await pickBall();
-      await inspect(st.find((s) => s.id === id)); seen.add(id);
+    // C · Presentación cinemática de iniciales
+    await say('Sobre esa mesa hay tres Pokéballs. ¡Deja que te presente a los tres iniciales!');
+    for (const s of st) {
+      await inspect(s);
     }
     // D · Elección y pausa
     let pick;
     while (!pick) {
-      await say('Ahora toca la Pokéball del Pokémon que quieras como compañero.', false);
-      const id = await pickBall(), c = st.find((s) => s.id === id);
+      await say('Ahora elige al Pokémon que quieras como compañero.', false);
+      const c = await pickStarter(st);
       await say(`¿Quieres elegir a ${c.name}?`, false);
       if ((await choose(['Sí', 'No'])) === 0) pick = c;
     }
@@ -213,10 +218,10 @@
   }
 
   const TEMPLATE = `
-    <div class="i-wall"></div><div class="i-floor"></div>
+    <div class="i-bg"></div>
     <div class="i-stage">
       <img class="i-oak i-hide" alt=""><img class="i-trainer i-hide" alt=""><img class="i-poke i-hide" alt="">
-      <div class="i-table i-hide"><div class="i-balls"></div></div>
+      <img class="i-center-ball i-hide" src="assets/pokeball.png" alt="">
       <div class="i-deli i-hide"><img alt=""><span class="i-gift">🎁</span></div>
       <div class="i-dex i-hide"></div>
     </div>
@@ -229,16 +234,11 @@
     S.name = store.get(K.name) || 'Entrenador'; S.skin = store.get(K.skin) || C.skins[0].id;
     layer.innerHTML = TEMPLATE; layer.classList.remove('is-leaving'); layer.hidden = false;
     const $ = (s) => layer.querySelector(s);
-    q = { stage: $('.i-stage'), oak: $('.i-oak'), trainer: $('.i-trainer'), poke: $('.i-poke'), table: $('.i-table'), balls: $('.i-balls'),
+    q = { stage: $('.i-stage'), oak: $('.i-oak'), trainer: $('.i-trainer'), poke: $('.i-poke'), ball: $('.i-center-ball'),
       deli: $('.i-deli'), deliImg: $('.i-deli img'), dex: $('.i-dex'), ui: $('.i-ui'), dialog: $('.i-dialog'), txt: $('.i-dialog p'),
       arrow: $('.i-arrow'), snow: $('.i-snow'), flash: $('.i-flash'), pause: $('.i-pause') };
     D = {};
-    q.balls.innerHTML = C.starters.map((s) => `<button class="i-ball" data-id="${s.id}" aria-label="Pokéball"></button>`).join('');
     q.dialog.onclick = () => { if (D.typing) D.finish(); else if (D.next) D.next(); };
-    q.balls.onclick = (e) => {
-      const b = e.target.closest('.i-ball');
-      if (b && D.ball) { const r = D.ball; D.ball = null; blip(660); r(+b.dataset.id); }
-    };
     run().catch((err) => { console.error(err); finish(); });
   }
 

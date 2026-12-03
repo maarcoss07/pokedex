@@ -7,7 +7,7 @@ const CUSTOM_CARDS = [
 
 /* Configuración de la intro. Cambia ids / textos / imágenes aquí. */
 const INTRO_CONFIG = {
-  oakImage: '',      // ruta a un PNG propio del Profesor (vacío = sprite SVG por defecto)
+  oakImage: 'assets/oak.png',      // ruta a un PNG propio del Profesor (vacío = sprite SVG por defecto)
   delibirdId: 225,
   sprite: {          // {id} = número de la Pokédex Nacional
     gif: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/{id}.gif',
@@ -20,8 +20,7 @@ const INTRO_CONFIG = {
     { id: 7, name: 'Squirtle',   type: 'Agua',          color: '#42a5f5', description: 'Se esconde en su caparazón y lanza chorros de agua con gran puntería.' }
   ],
   skins: [           // image vacío = sprite pixel-art por defecto (ids: red, blue, green)
-    { id: 'red',   label: 'Rojo',  image: '' },
-    { id: 'blue',  label: 'Azul',  image: '' },
-    { id: 'green', label: 'Verde', image: '' }
+    { id: 'red',   label: 'Rojo',  image: 'assets/rojo.png' },
+    { id: 'green', label: 'Verde', image: 'assets/hoja.png' }
   ]
 };
