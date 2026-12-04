@@ -11,6 +11,12 @@
     quick: $('#quick'), quickInput: $('#quickInput'), reveal: $('#reveal') });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  const KEY_LS = 'pokedex_ai_key';
+  {
+    const k = new URLSearchParams(location.search).get('k');
+    if (k) { try { localStorage.setItem(KEY_LS, k.trim()); } catch {} history.replaceState({}, '', location.pathname); }
+  }
+
   /* ---------- Audio (Web Audio API) ---------- */
   let ctx;
   function beep(freq, start, dur, type = 'square', vol = 0.08, slideTo) {
@@ -233,13 +239,113 @@
     render();
   }
 
+  /* ---------- Escáner (cámara + Gemini) ---------- */
+  const sc = { root: $('#scanner'), video: $('#cam'), cv: $('#cv'), msg: $('#scanMsg'), nokey: $('#noKey'), keyInput: $('#keyInput') };
+  let stream = null, busy = false, camId = 0;
+  const getKey = () => ls(KEY_LS);
+  const setMsg = (t) => { sc.msg.textContent = t || ''; };
+  const setBusy = (b, m) => { busy = b; sc.root.classList.toggle('is-busy', b); if (m !== undefined) setMsg(m); };
+  const primeSpeech = () => { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {} }; // desbloquea la voz en iOS
+  const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  function stopCam() {
+    camId++;
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = null; sc.video.srcObject = null;
+  }
+  function closeScanner() { stopCam(); setBusy(false, ''); sc.root.hidden = true; }
+  function showNoKey() { stopCam(); setMsg(''); sc.nokey.hidden = false; }
+  function saveKey() {
+    const k = sc.keyInput.value.trim(); if (!k) return;
+    try { localStorage.setItem(KEY_LS, k); } catch {}
+    if (!getKey()) return showToast('No se pudo guardar la clave');
+    sc.keyInput.value = ''; sc.nokey.hidden = true; startCam();
+  }
+  async function startCam() {
+    stopCam(); const my = ++camId; setMsg('Iniciando cámara…');
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw 0;
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      if (my !== camId) return s.getTracks().forEach((t) => t.stop()); // cerrado o reiniciado mientras pedía permiso
+      stream = s; sc.video.srcObject = s; await sc.video.play().catch(() => {});
+      setMsg('Encuadra la carta y pulsa Capturar');
+    } catch { if (my === camId) setMsg('Cámara no disponible. Usa "Subir foto" o "Manual".'); }
+  }
+  function openScanner() {
+    sc.root.hidden = false; setBusy(false, '');
+    if (!getKey()) return showNoKey();
+    sc.nokey.hidden = true; startCam();
+  }
+
+  const PROMPT = 'Identify the official Pokémon TCG card in this photo. Reply ONLY with JSON: {"found":boolean,"id":number|null,"name":string|null}. "id" is the National Pokédex number (1-1025) of the Pokémon on the card. "name" is the base species name in English, without any prefix or suffix such as EX, GX, V, VMAX, VSTAR, ex, Mega or Radiant. If no Pokémon card is visible or it cannot be identified, reply {"found":false,"id":null,"name":null}.';
+  async function recognize(b64) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(getKey())}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: c.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: PROMPT }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0, thinkingConfig: { thinkingBudget: 0 } }
+        })
+      });
+      if (!r.ok) { const e = new Error('http'); e.status = r.status; throw e; }
+      const j = await r.json();
+      return JSON.parse(j.candidates[0].content.parts.map((p) => p.text || '').join('').replace(/```json|```/g, '').trim());
+    } finally { clearTimeout(t); }
+  }
+  function toJpeg(src, w, h) {
+    const m = Math.min(1, 768 / Math.max(w, h)), c = sc.cv;
+    c.width = Math.round(w * m); c.height = Math.round(h * m);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.75).split(',')[1];
+  }
+  async function analyze(b64) {
+    setBusy(true, 'Analizando carta…');
+    try {
+      const r = await recognize(b64), id = r && r.found ? Math.round(+r.id) : 0, nm = r && r.name ? norm(r.name) : '';
+      const p = (id >= 1 && id <= 1025 && byId(id)) || (nm && state.all.find((x) => x.id <= 1025 && norm(x.name) === nm));
+      if (!p) throw new Error('nf');
+      closeScanner();
+      if (caught.has(p.id)) { showToast('¡Ya lo tenías registrado!'); openDetail(p.id); } else register(p);
+    } catch (e) {
+      setBusy(false, 'Encuadra la carta y pulsa Capturar'); sfx.error();
+      if (e.status === 400 || e.status === 403) { showToast('Clave de IA no válida', 3500); showNoKey(); }
+      else if (e.status === 429) showToast('Límite de la API alcanzado, espera un momento', 3500);
+      else if (e.name === 'AbortError' || e.name === 'TypeError' || e.status) showToast('La IA no respondió, inténtalo de nuevo', 3500);
+      else showToast('No se reconoció la carta, intenta acercarla o mejorar la luz', 3500);
+    }
+  }
+  function capture() {
+    if (busy) return;
+    if (!getKey()) return showNoKey();
+    const v = sc.video;
+    if (!stream || !v.videoWidth) return showToast('La cámara aún no está lista');
+    primeSpeech(); analyze(toJpeg(v, v.videoWidth, v.videoHeight));
+  }
+  function fromFile(f) {
+    if (!f || busy) return;
+    if (!getKey()) return showNoKey();
+    primeSpeech(); setBusy(true, 'Preparando foto…');
+    const u = URL.createObjectURL(f), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(u); analyze(toJpeg(im, im.naturalWidth, im.naturalHeight)); };
+    im.onerror = () => { URL.revokeObjectURL(u); setBusy(false, ''); showToast('No se pudo leer la imagen'); };
+    im.src = u;
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !sc.root.hidden) closeScanner(); });
+
   /* ---------- Eventos ---------- */
   el.lid.addEventListener('click', openDex);
   el.lid.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDex(); } });
   el.btnClose.addEventListener('click', closeDex);
   el.btnIntro.addEventListener('click', async () => { await closeDex(); Intro.start(); });
   el.tabs.forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
-  el.btnScan.addEventListener('click', () => { el.quick.hidden = false; setTimeout(() => el.quickInput.focus(), 80); });
+  el.btnScan.addEventListener('click', openScanner);
+  $('#scanClose').addEventListener('click', closeScanner);
+  $('#shutter').addEventListener('click', capture);
+  $('#file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; fromFile(f); });
+  $('#manual').addEventListener('click', () => { closeScanner(); el.quick.hidden = false; setTimeout(() => el.quickInput.focus(), 80); });
+  $('#keySave').addEventListener('click', saveKey);
+  sc.keyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveKey(); });
   $('#quickGo').addEventListener('click', quickRegister);
   el.quickInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') quickRegister(); });
   document.querySelectorAll('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) m.hidden = true; }));

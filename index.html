@@ -58,6 +58,24 @@
     <div class="modal" id="modal" hidden><div class="sheet"><button class="modal__x" data-close aria-label="Cerrar">✕</button><div id="sheet"></div></div></div>
     <div class="modal" id="quick" hidden><div class="sheet sheet--sm"><button class="modal__x" data-close aria-label="Cerrar">✕</button>
       <h3>Registro rápido</h3><input id="quickInput" placeholder="Nº o nombre (25 / pikachu)" autocomplete="off"><button class="btn-go" id="quickGo">Registrar</button></div></div>
+    <div class="scanner" id="scanner" hidden>
+      <video id="cam" autoplay playsinline muted></video>
+      <div class="scanner__frame"><i></i><i></i><i></i><i></i><span class="scanner__line"></span></div>
+      <p class="scanner__msg" id="scanMsg"></p>
+      <div class="scanner__nokey" id="noKey" hidden>
+        <b>Falta la clave de la IA</b>
+        <span>Pégala aquí o abre la web con <code>?k=TU_CLAVE</code>. También puedes usar el registro manual.</span>
+        <input id="keyInput" placeholder="Pega tu API key" autocomplete="off" spellcheck="false">
+        <button class="btn-go" id="keySave">Guardar</button>
+      </div>
+      <div class="scanner__bar">
+        <label class="btn-sm">Subir foto<input type="file" id="file" accept="image/*" capture="environment" hidden></label>
+        <button class="shutter" id="shutter" aria-label="Capturar"></button>
+        <button class="btn-sm" id="manual">Manual</button>
+      </div>
+      <button class="modal__x scanner__x" id="scanClose" aria-label="Cerrar escáner">✕</button>
+      <canvas id="cv" hidden></canvas>
+    </div>
     <div class="reveal" id="reveal" hidden></div>
     <div id="intro-layer" hidden></div>
     <div class="toast" id="toast" role="status"></div>
