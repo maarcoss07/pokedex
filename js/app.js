@@ -281,14 +281,18 @@
   async function recognize(b64) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
     try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(getKey())}`, {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(getKey())}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: c.signal,
         body: JSON.stringify({
           contents: [{ parts: [{ text: PROMPT }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0, thinkingConfig: { thinkingBudget: 0 } }
+          generationConfig: { responseMimeType: 'application/json' }
         })
       });
-      if (!r.ok) { const e = new Error('http'); e.status = r.status; throw e; }
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        console.error('Gemini error:', r.status, err);
+        const e = new Error(err.error?.message || 'http'); e.status = r.status; throw e;
+      }
       const j = await r.json();
       return JSON.parse(j.candidates[0].content.parts.map((p) => p.text || '').join('').replace(/```json|```/g, '').trim());
     } finally { clearTimeout(t); }
