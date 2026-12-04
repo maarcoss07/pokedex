@@ -1,9 +1,9 @@
-/* Cartas personalizadas ("Especial"). Fase 2: añadir imágenes reales en `image`. */
-const CUSTOM_CARDS = [
-  { id: 's001', number: 1, name: 'Carta Misteriosa A', type: 'Especial', description: 'Descripción de ejemplo de la carta A.', image: '', unlocked: false },
-  { id: 's002', number: 2, name: 'Carta Misteriosa B', type: 'Fuego',     description: 'Descripción de ejemplo de la carta B.', image: '', unlocked: false },
-  { id: 's003', number: 3, name: 'Carta Misteriosa C', type: 'Agua',      description: 'Descripción de ejemplo de la carta C.', image: '', unlocked: false }
-];
+/* Cartas caseras. Clave = nº Pokédex (1-1025) → estrella ★ y bloque propio en la ficha.
+   Claves > 1025 = entradas extra (necesitan `name`; se registran por nº, ej. 2001). */
+const CUSTOM_CARDS = {
+  25:   { image: 'assets/cartas/pikachu.jpg', title: 'Pikachu de Marta', note: 'Regalo de cumpleaños', isCustom: true },
+  2001: { name: 'Carta Misteriosa', image: 'assets/cartas/extra1.jpg', title: 'Edición Especial', note: 'Carta extra', isCustom: true }
+};
 
 /* Configuración de la intro. Cambia ids / textos / imágenes aquí. */
 const INTRO_CONFIG = {
