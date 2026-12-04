@@ -16,20 +16,27 @@
       <header class="topbar">
         <div class="lens lens--sm"><i></i></div>
         <div class="leds leds--sm"><b class="led led--r"></b><b class="led led--y"></b><b class="led led--g"></b></div>
-        <span class="counter" id="counter" aria-live="polite">0 / 0</span>
+        <div class="hud"><span class="trainer" id="trainer"></span><span class="counter" id="counter" aria-live="polite">0 / 1025</span></div>
         <button class="btn-close btn-intro" id="btnIntro" aria-label="Repetir intro" title="Repetir intro">↺</button>
         <button class="btn-close" id="btnClose" aria-label="Cerrar Pokédex">⏏</button>
       </header>
 
+      <div class="filters">
+        <input id="search" type="search" placeholder="Nombre o nº" autocomplete="off">
+        <select id="gen" aria-label="Generación"><option value="0">Todas</option><option value="1">Gen 1</option><option value="2">Gen 2</option><option value="3">Gen 3</option><option value="4">Gen 4</option><option value="5">Gen 5</option><option value="6">Gen 6</option><option value="7">Gen 7</option><option value="8">Gen 8</option><option value="9">Gen 9</option></select>
+      </div>
+
       <nav class="tabs" role="tablist">
-        <button class="tab is-active" role="tab" data-tab="special" aria-selected="true">Especial</button>
-        <button class="tab" role="tab" data-tab="national" aria-selected="false">Nacional</button>
+        <button class="tab is-active" role="tab" data-tab="all" aria-selected="true">Todos</button>
+        <button class="tab" role="tab" data-tab="caught" aria-selected="false">Capturados</button>
+        <button class="tab" role="tab" data-tab="custom" aria-selected="false">★ Especiales</button>
       </nav>
 
       <div class="screen" id="screen">
         <div class="screen__scroll">
           <div class="grid" id="grid"></div>
           <div class="empty" id="empty" hidden></div>
+          <div id="sentinel"></div>
         </div>
         <div class="scanlines"></div>
         <div class="flash" id="flash"></div>
@@ -48,6 +55,10 @@
       <div class="lid__bottom"><div class="vent"><i></i><i></i><i></i><i></i></div></div>
     </section>
 
+    <div class="modal" id="modal" hidden><div class="sheet"><button class="modal__x" data-close aria-label="Cerrar">✕</button><div id="sheet"></div></div></div>
+    <div class="modal" id="quick" hidden><div class="sheet sheet--sm"><button class="modal__x" data-close aria-label="Cerrar">✕</button>
+      <h3>Registro rápido</h3><input id="quickInput" placeholder="Nº o nombre (25 / pikachu)" autocomplete="off"><button class="btn-go" id="quickGo">Registrar</button></div></div>
+    <div class="reveal" id="reveal" hidden></div>
     <div id="intro-layer" hidden></div>
     <div class="toast" id="toast" role="status"></div>
   </main>
