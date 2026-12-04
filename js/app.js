@@ -204,8 +204,16 @@
   async function register(p) {
     caught.add(p.id); saveCaught();
     const info = getInfo(p.id).catch(() => null), r = el.reveal;
-    r.innerHTML = `<div class="rv__rays"></div><div class="rv__stage"><img class="rv__img" src="${SPRITE}other/official-artwork/${p.id}.png" alt=""></div><h2 class="rv__title"></h2><p class="rv__hint">Toca para continuar</p><div class="rv__flash"></div>`;
-    const img = r.querySelector('.rv__img'); img.onerror = () => { img.onerror = null; img.src = p.sprite; };
+    const artUrl = `${SPRITE}other/official-artwork/${p.id}.png`;
+    const src = p.id > 1025 ? p.sprite : await new Promise((res) => {
+      const im = new Image();
+      const done = (u) => { clearTimeout(t); res(u); };
+      const t = setTimeout(() => done(p.sprite), 3000);
+      im.onload = () => (im.decode ? im.decode() : Promise.resolve()).then(() => done(artUrl), () => done(artUrl));
+      im.onerror = () => done(p.sprite);
+      im.src = artUrl;
+    });
+    r.innerHTML = `<div class="rv__rays"></div><div class="rv__stage"><img class="rv__img" src="${esc(src)}" alt=""></div><h2 class="rv__title"></h2><p class="rv__hint">Toca para continuar</p><div class="rv__flash"></div>`;
     r.hidden = false; r.onclick = null; sfx.register();
     await wait(1500); r.querySelector('.rv__flash').classList.add('is-on');
     await wait(600);
