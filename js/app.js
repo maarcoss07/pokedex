@@ -278,23 +278,52 @@
   }
 
   const PROMPT = 'Identify the official Pokémon TCG card in this photo. Reply ONLY with JSON: {"found":boolean,"id":number|null,"name":string|null}. "id" is the National Pokédex number (1-1025) of the Pokémon on the card. "name" is the base species name in English, without any prefix or suffix such as EX, GX, V, VMAX, VSTAR, ex, Mega or Radiant. If no Pokémon card is visible or it cannot be identified, reply {"found":false,"id":null,"name":null}.';
+  const MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
+  const MODEL_LS = 'pokedex_ai_model';
+  const G = 'https://generativelanguage.googleapis.com/v1beta/models';
+  async function gcall(model, b64, signal) {
+    const r = await fetch(`${G}/${model}:generateContent?key=${encodeURIComponent(getKey())}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: PROMPT }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0 }
+      })
+    });
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      console.error('Gemini error:', model, r.status, err);
+      const e = new Error((err.error && err.error.message) || 'sin detalle'); e.status = r.status; throw e;
+    }
+    const j = await r.json();
+    const txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map((p) => p.text || '').join('').replace(/```json|```/g, '').trim();
+    if (!txt) throw new Error((j.promptFeedback && j.promptFeedback.blockReason) || 'Respuesta vacía de la IA');
+    try { return JSON.parse(txt); } catch { throw new Error('Respuesta no válida de la IA'); }
+  }
+  async function listModels(signal) {
+    const r = await fetch(`${G}?pageSize=100&key=${encodeURIComponent(getKey())}`, { signal });
+    if (!r.ok) return [];
+    return ((await r.json()).models || [])
+      .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent') && /flash/.test(m.name) && !/tts|image|live|audio|thinking|exp|preview/.test(m.name))
+      .map((m) => m.name.replace('models/', ''));
+  }
   async function recognize(b64) {
-    const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 25000);
     try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(getKey())}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: c.signal,
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: PROMPT }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }],
-          generationConfig: { responseMimeType: 'application/json' }
-        })
-      });
-      if (!r.ok) {
-        const err = await r.json().catch(() => ({}));
-        console.error('Gemini error:', r.status, err);
-        const e = new Error(err.error?.message || 'http'); e.status = r.status; throw e;
+      const tried = new Set(); let queue = [ls(MODEL_LS), ...MODELS].filter(Boolean), listed = false, last;
+      while (queue.length) {
+        const m = queue.shift(); if (tried.has(m)) continue; tried.add(m);
+        try {
+          const out = await gcall(m, b64, c.signal);
+          try { localStorage.setItem(MODEL_LS, m); } catch {}
+          return out;
+        } catch (e) {
+          last = e;
+          if (e.status !== 404 && e.status !== 503) throw e;           // solo 404/503 → siguiente modelo
+          if (e.status === 404 && ls(MODEL_LS) === m) { try { localStorage.removeItem(MODEL_LS); } catch {} }
+          if (!queue.length && !listed) { listed = true; queue = (await listModels(c.signal).catch(() => [])).filter((x) => !tried.has(x)); }
+        }
       }
-      const j = await r.json();
-      return JSON.parse(j.candidates[0].content.parts.map((p) => p.text || '').join('').replace(/```json|```/g, '').trim());
+      throw last;
     } finally { clearTimeout(t); }
   }
   function toJpeg(src, w, h) {
@@ -313,10 +342,16 @@
       if (caught.has(p.id)) { showToast('¡Ya lo tenías registrado!'); openDetail(p.id); } else register(p);
     } catch (e) {
       setBusy(false, 'Encuadra la carta y pulsa Capturar'); sfx.error();
-      if (e.status === 400 || e.status === 403) { showToast('Clave de IA no válida', 3500); showNoKey(); }
-      else if (e.status === 429) showToast('Límite de la API alcanzado, espera un momento', 3500);
-      else if (e.name === 'AbortError' || e.name === 'TypeError' || e.status) showToast('La IA no respondió, inténtalo de nuevo', 3500);
-      else showToast('No se reconoció la carta, intenta acercarla o mejorar la luz', 3500);
+      if (e.message === 'nf') return showToast('No se reconoció la carta, intenta acercarla o mejorar la luz', 3500);
+      console.error('Escáner:', e);
+      const m = String(e.message || '').replace(/\s+/g, ' ').slice(0, 90);
+      let msg;
+      if (e.name === 'AbortError') msg = 'Timeout (25 s)';
+      else if (e.status) msg = `Error ${e.status}: ${m}`;
+      else if (/fetch|network|load failed/i.test(m)) msg = 'Sin red';
+      else msg = m ? `Error: ${m}` : 'Error desconocido';
+      showToast(msg, 5000);
+      if (e.status === 403 || (e.status === 400 && /api key/i.test(m))) showNoKey();
     }
   }
   function capture() {
