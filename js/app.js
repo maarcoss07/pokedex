@@ -161,14 +161,34 @@
     });
     n.addEventListener('pointerleave', () => { set('--rx', '0deg'); set('--ry', '0deg'); });
   }
+  const cardCache = {};
+  async function findCard(id) {
+    if (id in cardCache) return cardCache[id];
+    let failed = false;
+    for (const lang of ['es', 'en']) {
+      try {
+        const list = await fj(`https://api.tcgdex.net/v2/${lang}/cards?dexId=${id}`, 10000);
+        const c = (Array.isArray(list) ? list : []).filter((x) => x.image).pop(); // la última con imagen (set más reciente)
+        if (c) return (cardCache[id] = c.image);
+      } catch { failed = true; }
+    }
+    if (!failed) cardCache[id] = ''; // sin carta: se cachea; un fallo de red no
+    return '';
+  }
   async function loadCard(id, box) {
     if (id > 1025) return box.remove();
+    const live = () => el.sheet.dataset.id == id && box.isConnected;
+    const none = () => { if (live()) box.innerHTML = '<div class="tcg__ph">Carta oficial no disponible.</div>'; };
     try {
-      const j = await fj(`https://api.pokemontcg.io/v2/cards?q=nationalPokedexNumbers:${id}&pageSize=1`, 10000);
-      const img = j.data && j.data[0] && j.data[0].images.large;
-      if (!img) throw 0;
-      box.innerHTML = `<div class="tilt"><img src="${esc(img)}" alt="Carta oficial" loading="lazy"></div>`; tilt(box.firstChild);
-    } catch { box.innerHTML = '<div class="tcg__ph">Carta oficial no disponible.</div>'; }
+      const base = await findCard(id);
+      if (!live()) return;
+      if (!base) return none();
+      const w = document.createElement('div'), im = new Image();
+      w.className = 'tilt'; im.alt = 'Carta oficial'; im.decoding = 'async';
+      im.onload = () => { if (!live()) return; w.appendChild(im); box.innerHTML = ''; box.appendChild(w); tilt(w); };
+      im.onerror = () => { if (!im.dataset.png) { im.dataset.png = 1; im.src = `${base}/high.png`; } else none(); };
+      im.src = `${base}/high.webp`;
+    } catch { none(); }
   }
   function openDetail(id) {
     const p = byId(id), cu = CUSTOM_CARDS[id], q = (s) => el.sheet.querySelector(s);
@@ -176,10 +196,11 @@
     el.sheet.innerHTML = `<div class="sheet__top"><img class="sheet__sprite" src="${esc(p.sprite)}" alt=""><div><h2>#${pad(id)} ${esc(p.name)}</h2><div class="types" id="dTypes"></div></div></div>
       <p class="sheet__desc" id="dDesc">Cargando datos…</p>
       ${id <= 1025 ? '<button class="btn-go" id="dCry">🔊 Escuchar grito</button>' : ''}
-      ${cu ? `<div class="custom"><b>★ ${esc(cu.title || 'Carta especial')}</b><img src="${esc(cu.image)}" alt="" onerror="this.remove()"><p>${esc(cu.note || '')}</p></div>` : ''}
+      ${cu ? `<div class="custom"><b>★ ${esc(cu.title || 'Carta especial')}</b>${cu.image ? `<div style="perspective:800px;text-align:center;margin:10px 0"><div class="tilt tilt--custom"><img src="${esc(cu.image)}" alt="" style="margin:0" onerror="this.closest('.tilt').parentNode.remove()"></div></div>` : ''}<p>${esc(cu.note || '')}</p></div>` : ''}
       <div class="tcg" id="dTcg"><div class="tcg__ph">Buscando carta oficial…</div></div>`;
     el.modal.hidden = false; el.modal.querySelector('.sheet').scrollTop = 0;
     if (q('#dCry')) q('#dCry').onclick = () => playCry(id);
+    const ct = q('.tilt--custom'); if (ct) tilt(ct);
     if (id <= 1025) getInfo(id).then((i) => {
       if (el.sheet.dataset.id != id) return;
       if (i.name) q('h2').textContent = `#${pad(id)} ${i.name}`;
@@ -279,11 +300,10 @@
 
   const PROMPT = 'Identify the official Pokémon TCG card in this photo. Reply ONLY with JSON: {"found":boolean,"id":number|null,"name":string|null}. "id" is the National Pokédex number (1-1025) of the Pokémon on the card. "name" is the base species name in English, without any prefix or suffix such as EX, GX, V, VMAX, VSTAR, ex, Mega or Radiant. If no Pokémon card is visible or it cannot be identified, reply {"found":false,"id":null,"name":null}.';
   const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
-  const FAST = ['gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-flash'];
   const MODEL_LS = 'pokedex_ai_model';
   const G = 'https://generativelanguage.googleapis.com/v1beta/models';
-    async function gcall(model, b64, signal, think = true) {
-    const cfg = { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 1024 };  
+  async function gcall(model, b64, signal) {
+    const cfg = { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 1024 };
     const r = await fetch(`${G}/${model}:generateContent?key=${encodeURIComponent(getKey())}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
       body: JSON.stringify({
@@ -311,7 +331,7 @@
       .map((m) => m.name.replace('models/', ''))
       .sort((a, b) => ver(b) - ver(a) || /lite/.test(b) - /lite/.test(a)); // versión más alta primero; a igual versión, lite antes
   }
-    async function recognize(b64) {
+  async function recognize(b64) {
     const tried = new Set(), fails = []; let queue = [ls(MODEL_LS), ...MODELS].filter(Boolean), listed = false, last;
     const t0 = Date.now();
     while (queue.length && Date.now() - t0 < 70000) {
