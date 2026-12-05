@@ -71,7 +71,8 @@
   }
 
   /* ---------- Datos / utilidades ---------- */
-  const LS = { list: 'pokedex_list_v1', caught: 'pokedex_caught', cards: 'pokedex_cards_v1' };
+  const LS = { list: 'pokedex_list_v1', caught: 'pokedex_caught', cards: 'pokedex_cards_v2' };
+  try { localStorage.removeItem('pokedex_cards_v1'); } catch {}
   const GEN = [0, 151, 251, 386, 493, 649, 721, 809, 905, 1025];
   const SPRITE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
   const TYPES_ES = { normal: 'Normal', fire: 'Fuego', water: 'Agua', electric: 'Eléctrico', grass: 'Planta', ice: 'Hielo', fighting: 'Lucha', poison: 'Veneno', ground: 'Tierra', flying: 'Volador', psychic: 'Psíquico', bug: 'Bicho', rock: 'Roca', ghost: 'Fantasma', dragon: 'Dragón', dark: 'Siniestro', steel: 'Acero', fairy: 'Hada' };
@@ -168,10 +169,20 @@
     const s = jget(LS.cards, {}); s[id] = rec;
     try { localStorage.setItem(LS.cards, JSON.stringify(s)); } catch {}
   }
+    const words = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const nameOk = (card, id) => {
+    const p = byId(id); if (!p || !card.name) return true;
+    const w = words(p.name), t = words(card.name);
+    // todas las palabras de la especie como palabra completa ("Abra" sí, "Kadabra" no); o, para formas ("deoxys-normal"), la primera palabra
+    return w.every((x) => t.includes(x)) || (w.length > 1 && w[0].length >= 4 && t.includes(w[0]));
+  };
   function tcgList(lang, id) {
     const k = lang + id;
-    return (listCache[k] = listCache[k] || fj(`https://api.tcgdex.net/v2/${lang}/cards?dexId=${id}`, 10000)
-      .then((l) => (Array.isArray(l) ? l.filter((x) => x.image) : []))
+    const get = (q) => fj(`https://api.tcgdex.net/v2/${lang}/cards?dexId=${q}`, 10000)
+      .then((l) => (Array.isArray(l) ? l.filter((x) => x.image && nameOk(x, id)) : []));
+    return (listCache[k] = listCache[k] || get('eq:' + id)
+      .catch(() => [])                              // si `eq:` falla o no se admite…
+      .then((l) => (l.length ? l : get(id)))        // …o viene vacío: respaldo `?dexId=id` con el mismo filtro
       .catch((e) => { delete listCache[k]; throw e; }));
   }
   async function findCard(id, hint) {
