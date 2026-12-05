@@ -193,6 +193,21 @@
     if (!failed) cardCache[id] = '';
     return '';
   }
+  async function loadCard(id, box) {
+    if (id > 1025) return box.remove();
+    const live = () => el.sheet.dataset.id == id && box.isConnected;
+    const none = () => { if (live()) box.innerHTML = '<div class="tcg__ph">Carta oficial no disponible.</div>'; };
+    try {
+      const base = await findCard(id);
+      if (!live()) return;
+      if (!base) return none();
+      const w = document.createElement('div'), im = new Image();
+      w.className = 'tilt'; im.alt = 'Carta oficial'; im.decoding = 'async';
+      im.onload = () => { if (!live()) return; w.appendChild(im); box.innerHTML = ''; box.appendChild(w); tilt(w); };
+      im.onerror = () => { if (!im.dataset.png) { im.dataset.png = 1; im.src = `${base}/high.png`; } else none(); };
+      im.src = `${base}/high.webp`;
+    } catch { none(); }
+  }
   function openDetail(id) {
     const p = byId(id), cu = CUSTOM_CARDS[id], q = (s) => el.sheet.querySelector(s);
     el.sheet.dataset.id = id;
