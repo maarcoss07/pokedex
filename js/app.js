@@ -278,13 +278,12 @@
   }
 
   const PROMPT = 'Identify the official Pokémon TCG card in this photo. Reply ONLY with JSON: {"found":boolean,"id":number|null,"name":string|null}. "id" is the National Pokédex number (1-1025) of the Pokémon on the card. "name" is the base species name in English, without any prefix or suffix such as EX, GX, V, VMAX, VSTAR, ex, Mega or Radiant. If no Pokémon card is visible or it cannot be identified, reply {"found":false,"id":null,"name":null}.';
-  const MODELS = ['gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-flash-latest'];
+  const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
   const FAST = ['gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-flash'];
   const MODEL_LS = 'pokedex_ai_model';
   const G = 'https://generativelanguage.googleapis.com/v1beta/models';
     async function gcall(model, b64, signal, think = true) {
-    const cfg = { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: FAST.includes(model) ? 128 : 1024 };
-    if (think && model === 'gemini-2.5-flash') cfg.thinkingConfig = { thinkingBudget: 0 };
+    const cfg = { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 1024 };  
     const r = await fetch(`${G}/${model}:generateContent?key=${encodeURIComponent(getKey())}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
       body: JSON.stringify({
@@ -295,7 +294,6 @@
     if (!r.ok) {
       const err = await r.json().catch(() => ({}));
       console.error('Gemini error:', model, r.status, err);
-      if (r.status === 400 && cfg.thinkingConfig) return gcall(model, b64, signal, false); // sin thinkingConfig
       const e = new Error((err.error && err.error.message) || 'sin detalle'); e.status = r.status; throw e;
     }
     const j = await r.json();
@@ -305,18 +303,21 @@
   }
 
   async function listModels(signal) {
-    const r = await fetch(`${G}?pageSize=100&key=${encodeURIComponent(getKey())}`, { signal });
+    const r = await fetch(`${G}?pageSize=200&key=${encodeURIComponent(getKey())}`, { signal });
     if (!r.ok) return [];
+    const ver = (n) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
     return ((await r.json()).models || [])
-      .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent') && /flash/.test(m.name) && !/tts|image|live|audio|thinking|exp|preview/.test(m.name))
-      .map((m) => m.name.replace('models/', ''));
+      .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent') && /flash/.test(m.name) && !/tts|image|live|audio|embedding|aqa|robotics|computer/.test(m.name))
+      .map((m) => m.name.replace('models/', ''))
+      .sort((a, b) => ver(b) - ver(a) || /lite/.test(b) - /lite/.test(a)); // versión más alta primero; a igual versión, lite antes
   }
     async function recognize(b64) {
     const tried = new Set(), fails = []; let queue = [ls(MODEL_LS), ...MODELS].filter(Boolean), listed = false, last;
-    while (queue.length) {
+    const t0 = Date.now();
+    while (queue.length && Date.now() - t0 < 70000) {
       const m = queue.shift(); if (tried.has(m)) continue; tried.add(m);
       setMsg(`Analizando (${m})…`);
-      const c = new AbortController(), t = setTimeout(() => c.abort(), 10000);   // 10 s por intento
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 20000);   // 20 s por intento
       try {
         const out = await gcall(m, b64, c.signal);
         try { localStorage.setItem(MODEL_LS, m); } catch {}
@@ -328,7 +329,7 @@
         if (!queue.length && !listed) {
           listed = true; setMsg('Buscando modelos disponibles…');
           const lc = new AbortController(), lt = setTimeout(() => lc.abort(), 8000);
-          queue = (await listModels(lc.signal).catch(() => [])).filter((x) => !tried.has(x)).slice(0, 3);
+          queue = (await listModels(lc.signal).catch(() => [])).filter((x) => !tried.has(x)).slice(0, 4);
           clearTimeout(lt);
         }
       } finally { clearTimeout(t); }
