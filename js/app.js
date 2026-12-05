@@ -278,20 +278,24 @@
   }
 
   const PROMPT = 'Identify the official Pokémon TCG card in this photo. Reply ONLY with JSON: {"found":boolean,"id":number|null,"name":string|null}. "id" is the National Pokédex number (1-1025) of the Pokémon on the card. "name" is the base species name in English, without any prefix or suffix such as EX, GX, V, VMAX, VSTAR, ex, Mega or Radiant. If no Pokémon card is visible or it cannot be identified, reply {"found":false,"id":null,"name":null}.';
-  const MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
+  const MODELS = ['gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-flash-latest'];
+  const FAST = ['gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-flash'];
   const MODEL_LS = 'pokedex_ai_model';
   const G = 'https://generativelanguage.googleapis.com/v1beta/models';
-  async function gcall(model, b64, signal) {
+    async function gcall(model, b64, signal, think = true) {
+    const cfg = { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: FAST.includes(model) ? 128 : 1024 };
+    if (think && model === 'gemini-2.5-flash') cfg.thinkingConfig = { thinkingBudget: 0 };
     const r = await fetch(`${G}/${model}:generateContent?key=${encodeURIComponent(getKey())}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
       body: JSON.stringify({
         contents: [{ parts: [{ text: PROMPT }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0 }
+        generationConfig: cfg
       })
     });
     if (!r.ok) {
       const err = await r.json().catch(() => ({}));
       console.error('Gemini error:', model, r.status, err);
+      if (r.status === 400 && cfg.thinkingConfig) return gcall(model, b64, signal, false); // sin thinkingConfig
       const e = new Error((err.error && err.error.message) || 'sin detalle'); e.status = r.status; throw e;
     }
     const j = await r.json();
@@ -299,6 +303,7 @@
     if (!txt) throw new Error((j.promptFeedback && j.promptFeedback.blockReason) || 'Respuesta vacía de la IA');
     try { return JSON.parse(txt); } catch { throw new Error('Respuesta no válida de la IA'); }
   }
+
   async function listModels(signal) {
     const r = await fetch(`${G}?pageSize=100&key=${encodeURIComponent(getKey())}`, { signal });
     if (!r.ok) return [];
@@ -306,31 +311,35 @@
       .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent') && /flash/.test(m.name) && !/tts|image|live|audio|thinking|exp|preview/.test(m.name))
       .map((m) => m.name.replace('models/', ''));
   }
-  async function recognize(b64) {
-    const c = new AbortController(), t = setTimeout(() => c.abort(), 25000);
-    try {
-      const tried = new Set(); let queue = [ls(MODEL_LS), ...MODELS].filter(Boolean), listed = false, last;
-      while (queue.length) {
-        const m = queue.shift(); if (tried.has(m)) continue; tried.add(m);
-        try {
-          const out = await gcall(m, b64, c.signal);
-          try { localStorage.setItem(MODEL_LS, m); } catch {}
-          return out;
-        } catch (e) {
-          last = e;
-          if (e.status !== 404 && e.status !== 503) throw e;           // solo 404/503 → siguiente modelo
-          if (e.status === 404 && ls(MODEL_LS) === m) { try { localStorage.removeItem(MODEL_LS); } catch {} }
-          if (!queue.length && !listed) { listed = true; queue = (await listModels(c.signal).catch(() => [])).filter((x) => !tried.has(x)); }
+    async function recognize(b64) {
+    const tried = new Set(), fails = []; let queue = [ls(MODEL_LS), ...MODELS].filter(Boolean), listed = false, last;
+    while (queue.length) {
+      const m = queue.shift(); if (tried.has(m)) continue; tried.add(m);
+      setMsg(`Analizando (${m})…`);
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 10000);   // 10 s por intento
+      try {
+        const out = await gcall(m, b64, c.signal);
+        try { localStorage.setItem(MODEL_LS, m); } catch {}
+        return out;
+      } catch (e) {
+        last = e; fails.push(`${m}: ${e.name === 'AbortError' ? 'timeout' : e.status || 'error'}`); e.tried = fails;
+        if (!(e.name === 'AbortError' || [404, 429, 503].includes(e.status))) throw e;  // otros errores: no reintentar
+        if (e.status === 404 && ls(MODEL_LS) === m) { try { localStorage.removeItem(MODEL_LS); } catch {} }
+        if (!queue.length && !listed) {
+          listed = true; setMsg('Buscando modelos disponibles…');
+          const lc = new AbortController(), lt = setTimeout(() => lc.abort(), 8000);
+          queue = (await listModels(lc.signal).catch(() => [])).filter((x) => !tried.has(x)).slice(0, 3);
+          clearTimeout(lt);
         }
-      }
-      throw last;
-    } finally { clearTimeout(t); }
+      } finally { clearTimeout(t); }
+    }
+    throw last;
   }
   function toJpeg(src, w, h) {
-    const m = Math.min(1, 768 / Math.max(w, h)), c = sc.cv;
+    const m = Math.min(1, 512 / Math.max(w, h)), c = sc.cv;
     c.width = Math.round(w * m); c.height = Math.round(h * m);
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.75).split(',')[1];
+    return c.toDataURL('image/jpeg', 0.7).split(',')[1];
   }
   async function analyze(b64) {
     setBusy(true, 'Analizando carta…');
@@ -346,11 +355,12 @@
       console.error('Escáner:', e);
       const m = String(e.message || '').replace(/\s+/g, ' ').slice(0, 90);
       let msg;
-      if (e.name === 'AbortError') msg = 'Timeout (25 s)';
+      if (e.name === 'AbortError') msg = 'Timeout';
       else if (e.status) msg = `Error ${e.status}: ${m}`;
       else if (/fetch|network|load failed/i.test(m)) msg = 'Sin red';
       else msg = m ? `Error: ${m}` : 'Error desconocido';
-      showToast(msg, 5000);
+      if (e.tried && e.tried.length) msg += ` · Probados: ${e.tried.join(' | ')}`;
+      showToast(msg, 7000);
       if (e.status === 403 || (e.status === 400 && /api key/i.test(m))) showNoKey();
     }
   }
