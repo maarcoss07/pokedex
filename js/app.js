@@ -71,7 +71,7 @@
   }
 
   /* ---------- Datos / utilidades ---------- */
-  const LS = { list: 'pokedex_list_v1', caught: 'pokedex_caught' };
+  const LS = { list: 'pokedex_list_v1', caught: 'pokedex_caught', cards: 'pokedex_cards_v1' };
   const GEN = [0, 151, 251, 386, 493, 649, 721, 809, 905, 1025];
   const SPRITE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
   const TYPES_ES = { normal: 'Normal', fire: 'Fuego', water: 'Agua', electric: 'Eléctrico', grass: 'Planta', ice: 'Hielo', fighting: 'Lucha', poison: 'Veneno', ground: 'Tierra', flying: 'Volador', psychic: 'Psíquico', bug: 'Bicho', rock: 'Roca', ghost: 'Fantasma', dragon: 'Dragón', dark: 'Siniestro', steel: 'Acero', fairy: 'Hada' };
@@ -161,34 +161,37 @@
     });
     n.addEventListener('pointerleave', () => { set('--rx', '0deg'); set('--ry', '0deg'); });
   }
-  const cardCache = {};
-  async function findCard(id) {
-    if (id in cardCache) return cardCache[id];
-    let failed = false;
+  const cardCache = {}, listCache = {};
+  const normNum = (s) => String(s == null ? '' : s).toUpperCase().replace(/\s+/g, '').replace(/^([A-Z]*)0+(?=\d)/, '$1'); // "028"→"28", "SV049"→"SV49"
+  const savedCard = (id) => (jget(LS.cards, {})[id] || {}).image || '';
+  function saveCard(id, rec) {
+    const s = jget(LS.cards, {}); s[id] = rec;
+    try { localStorage.setItem(LS.cards, JSON.stringify(s)); } catch {}
+  }
+  function tcgList(lang, id) {
+    const k = lang + id;
+    return (listCache[k] = listCache[k] || fj(`https://api.tcgdex.net/v2/${lang}/cards?dexId=${id}`, 10000)
+      .then((l) => (Array.isArray(l) ? l.filter((x) => x.image) : []))
+      .catch((e) => { delete listCache[k]; throw e; }));
+  }
+  async function findCard(id, hint) {
+    const want = hint && hint.cardNum ? normNum(hint.cardNum) : '';
+    if (!want) { const sv = savedCard(id); if (sv) return (cardCache[id] = sv); if (id in cardCache) return cardCache[id]; }
+    let failed = false, last = '';
     for (const lang of ['es', 'en']) {
       try {
-        const list = await fj(`https://api.tcgdex.net/v2/${lang}/cards?dexId=${id}`, 10000);
-        const c = (Array.isArray(list) ? list : []).filter((x) => x.image).pop(); // la última con imagen (set más reciente)
-        if (c) return (cardCache[id] = c.image);
+        const list = await tcgList(lang, id);
+        if (want) {
+          const m = list.filter((x) => normNum(x.localId) === want).pop();           // misma numeración → la más reciente
+          if (m) { saveCard(id, { cardNum: String(hint.cardNum), setTotal: hint.setTotal || null, image: m.image }); return (cardCache[id] = m.image); }
+        } else if (list.length) return (cardCache[id] = list[list.length - 1].image);
+        if (!last && list.length) last = list[list.length - 1].image;
       } catch { failed = true; }
     }
-    if (!failed) cardCache[id] = ''; // sin carta: se cachea; un fallo de red no
+    const res = savedCard(id) || last;                                              // sin coincidencia: carta guardada o la última oficial
+    if (res) return (cardCache[id] = res);
+    if (!failed) cardCache[id] = '';
     return '';
-  }
-  async function loadCard(id, box) {
-    if (id > 1025) return box.remove();
-    const live = () => el.sheet.dataset.id == id && box.isConnected;
-    const none = () => { if (live()) box.innerHTML = '<div class="tcg__ph">Carta oficial no disponible.</div>'; };
-    try {
-      const base = await findCard(id);
-      if (!live()) return;
-      if (!base) return none();
-      const w = document.createElement('div'), im = new Image();
-      w.className = 'tilt'; im.alt = 'Carta oficial'; im.decoding = 'async';
-      im.onload = () => { if (!live()) return; w.appendChild(im); box.innerHTML = ''; box.appendChild(w); tilt(w); };
-      im.onerror = () => { if (!im.dataset.png) { im.dataset.png = 1; im.src = `${base}/high.png`; } else none(); };
-      im.src = `${base}/high.webp`;
-    } catch { none(); }
   }
   function openDetail(id) {
     const p = byId(id), cu = CUSTOM_CARDS[id], q = (s) => el.sheet.querySelector(s);
@@ -298,7 +301,7 @@
     sc.nokey.hidden = true; startCam();
   }
 
-  const PROMPT = 'Identify the official Pokémon TCG card in this photo. Reply ONLY with JSON: {"found":boolean,"id":number|null,"name":string|null}. "id" is the National Pokédex number (1-1025) of the Pokémon on the card. "name" is the base species name in English, without any prefix or suffix such as EX, GX, V, VMAX, VSTAR, ex, Mega or Radiant. If no Pokémon card is visible or it cannot be identified, reply {"found":false,"id":null,"name":null}.';
+  const PROMPT = 'Identify the official Pokémon TCG card in this photo. Reply ONLY with JSON: {"found":boolean,"id":number|null,"name":string|null,"cardNum":string|null,"setTotal":number|null}. "id" is the National Pokédex number (1-1025) of the Pokémon on the card. "name" is the base species name in English, without any prefix or suffix such as EX, GX, V, VMAX, VSTAR, ex, Mega or Radiant. "cardNum" is the collector number printed in the bottom corner, only the part before the slash (e.g. "028" from 028/128, or "SV049", "TG05"), or null if it is not clearly legible. "setTotal" is the number after the slash (e.g. 128), or null. If no Pokémon card is visible or it cannot be identified, reply {"found":false,"id":null,"name":null,"cardNum":null,"setTotal":null}.';
   const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
   const MODEL_LS = 'pokedex_ai_model';
   const G = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -368,8 +371,14 @@
       const r = await recognize(b64), id = r && r.found ? Math.round(+r.id) : 0, nm = r && r.name ? norm(r.name) : '';
       const p = (id >= 1 && id <= 1025 && byId(id)) || (nm && state.all.find((x) => x.id <= 1025 && norm(x.name) === nm));
       if (!p) throw new Error('nf');
+            const num = r.cardNum ? String(r.cardNum).split('/')[0].trim() : '';
+      const hint = num ? { cardNum: num, setTotal: +r.setTotal || null } : null;
       closeScanner();
-      if (caught.has(p.id)) { showToast('¡Ya lo tenías registrado!'); openDetail(p.id); } else register(p);
+      if (caught.has(p.id)) {
+        showToast('¡Ya lo tenías registrado!');
+        if (hint) await Promise.race([findCard(p.id, hint).catch(() => {}), wait(4000)]); // actualiza la carta guardada antes de abrir
+        openDetail(p.id);
+      } else { register(p); if (hint) findCard(p.id, hint).catch(() => {}); }               // en segundo plano
     } catch (e) {
       setBusy(false, 'Encuadra la carta y pulsa Capturar'); sfx.error();
       if (e.message === 'nf') return showToast('No se reconoció la carta, intenta acercarla o mejorar la luz', 3500);
