@@ -225,8 +225,9 @@
     el.sheet.innerHTML = `<div class="sheet__top"><img class="sheet__sprite" src="${esc(p.sprite)}" alt=""><div><h2>#${pad(id)} ${esc(p.name)}</h2><div class="types" id="dTypes"></div></div></div>
       <p class="sheet__desc" id="dDesc">Cargando datos…</p>
       ${id <= 1025 ? '<button class="btn-go" id="dCry">🔊 Escuchar grito</button>' : ''}
-      ${cu ? `<div class="custom"><b>★ ${esc(cu.title || 'Carta especial')}</b>${cu.image ? `<div style="perspective:800px;text-align:center;margin:10px 0"><div class="tilt tilt--custom"><img src="${esc(cu.image)}" alt="" style="margin:0" onerror="this.closest('.tilt').parentNode.remove()"></div></div>` : ''}<p>${esc(cu.note || '')}</p></div>` : ''}
-      <div class="tcg" id="dTcg"><div class="tcg__ph">Buscando carta oficial…</div></div>`;
+      ${cu
+        ? `<div class="custom"><b>★ ${esc(cu.title || 'Carta especial')}</b>${cu.image ? `<div style="perspective:800px;text-align:center;margin:10px 0"><div class="tilt tilt--custom"><img src="${esc(cu.image)}" alt="" style="margin:0" onerror="this.closest('.tilt').parentNode.remove()"></div></div>` : ''}<p>${esc(cu.note || '')}</p></div>`
+        : '<div class="tcg" id="dTcg"><div class="tcg__ph">Buscando carta oficial…</div></div>'}`;
     el.modal.hidden = false; el.modal.querySelector('.sheet').scrollTop = 0;
     if (q('#dCry')) q('#dCry').onclick = () => playCry(id);
     const ct = q('.tilt--custom'); if (ct) tilt(ct);
@@ -237,7 +238,7 @@
       q('#dTypes').innerHTML = i.types.map((t) => `<span class="type">${esc(t)}</span>`).join('');
     }).catch(() => { if (el.sheet.dataset.id == id) q('#dDesc').textContent = 'No se pudieron cargar los datos.'; });
     else q('#dDesc').textContent = cu && cu.note ? cu.note : 'Carta especial.';
-    loadCard(id, q('#dTcg'));
+    if (!cu) loadCard(id, q('#dTcg'));
   }
 
   /* ---------- Registro (modo prueba) ---------- */
