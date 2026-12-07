@@ -21,6 +21,7 @@ const INTRO_CONFIG = {
   ],
   skins: [           // image vacío = sprite pixel-art por defecto (ids: red, blue, green)
     { id: 'red',   label: 'Rojo',  image: 'assets/rojo.png' },
-    { id: 'green', label: 'Verde', image: 'assets/hoja.png' }
+    { id: 'green', label: 'Verde', image: 'assets/hoja.png' },
+    { id: 'dani',  label: 'Dani',  image: 'assets/sprite_dani.png' }
   ]
 };
