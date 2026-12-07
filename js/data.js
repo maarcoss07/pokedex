@@ -1,7 +1,7 @@
 /* Cartas caseras. Clave = nº Pokédex (1-1025) → estrella ★ y bloque propio en la ficha.
    Claves > 1025 = entradas extra (necesitan `name`; se registran por nº, ej. 2001). */
 const CUSTOM_CARDS = {
-  133:   { image: 'assets/cartas/eevee.jpg', title: 'El Eevee original', note: 'No hace falta viajar a Kanto paara encontrar al mejor Eevee', isCustom: true },
+  133:   { image: 'assets/cartas/eevee.png', title: 'El Eevee original', note: 'No hace falta viajar a Kanto paara encontrar al mejor Eevee', isCustom: true },
   2001: { name: 'Carta Misteriosa', image: 'assets/cartas/extra1.jpg', title: 'Edición Especial', note: 'Carta extra', isCustom: true }
 };
 
