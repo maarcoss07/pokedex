@@ -244,6 +244,7 @@
 
   function start() {
     if (S.running) return; S.running = true;
+    blip(30, 0.01); // desbloquea el audio dentro del toque de EMPEZAR (inaudible)
     S.name = store.get(K.name) || 'Entrenador'; S.skin = store.get(K.skin) || C.skins[0].id;
     layer.innerHTML = TEMPLATE; layer.classList.remove('is-leaving'); layer.hidden = false;
     const $ = (s) => layer.querySelector(s);

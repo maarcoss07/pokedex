@@ -163,17 +163,16 @@
     n.addEventListener('pointerleave', () => { set('--rx', '0deg'); set('--ry', '0deg'); });
   }
   const cardCache = {}, listCache = {};
-  const normNum = (s) => String(s == null ? '' : s).toUpperCase().replace(/\s+/g, '').replace(/^([A-Z]*)0+(?=\d)/, '$1'); // "028"→"28", "SV049"→"SV49"
+  const normNum = (s) => String(s == null ? '' : s).toUpperCase().replace(/\s+/g, '').replace(/^([A-Z]*)0+(?=\d)/, '$1');
   const savedCard = (id) => (jget(LS.cards, {})[id] || {}).image || '';
   function saveCard(id, rec) {
     const s = jget(LS.cards, {}); s[id] = rec;
     try { localStorage.setItem(LS.cards, JSON.stringify(s)); } catch {}
   }
-    const words = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const words = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   const nameOk = (card, id) => {
     const p = byId(id); if (!p || !card.name) return true;
     const w = words(p.name), t = words(card.name);
-    // todas las palabras de la especie como palabra completa ("Abra" sí, "Kadabra" no); o, para formas ("deoxys-normal"), la primera palabra
     return w.every((x) => t.includes(x)) || (w.length > 1 && w[0].length >= 4 && t.includes(w[0]));
   };
   function tcgList(lang, id) {
@@ -181,8 +180,8 @@
     const get = (q) => fj(`https://api.tcgdex.net/v2/${lang}/cards?dexId=${q}`, 10000)
       .then((l) => (Array.isArray(l) ? l.filter((x) => x.image && nameOk(x, id)) : []));
     return (listCache[k] = listCache[k] || get('eq:' + id)
-      .catch(() => [])                              // si `eq:` falla o no se admite…
-      .then((l) => (l.length ? l : get(id)))        // …o viene vacío: respaldo `?dexId=id` con el mismo filtro
+      .catch(() => [])
+      .then((l) => (l.length ? l : get(id)))
       .catch((e) => { delete listCache[k]; throw e; }));
   }
   async function findCard(id, hint) {
@@ -193,13 +192,13 @@
       try {
         const list = await tcgList(lang, id);
         if (want) {
-          const m = list.filter((x) => normNum(x.localId) === want).pop();           // misma numeración → la más reciente
+          const m = list.filter((x) => normNum(x.localId) === want).pop();
           if (m) { saveCard(id, { cardNum: String(hint.cardNum), setTotal: hint.setTotal || null, image: m.image }); return (cardCache[id] = m.image); }
         } else if (list.length) return (cardCache[id] = list[list.length - 1].image);
         if (!last && list.length) last = list[list.length - 1].image;
       } catch { failed = true; }
     }
-    const res = savedCard(id) || last;                                              // sin coincidencia: carta guardada o la última oficial
+    const res = savedCard(id) || last;
     if (res) return (cardCache[id] = res);
     if (!failed) cardCache[id] = '';
     return '';
@@ -246,7 +245,7 @@
     try {
       const s = window.speechSynthesis; if (!s) return;
       const vs = s.getVoices(), v = vs.find((x) => x.lang.toLowerCase().startsWith('es'));
-      if (vs.length && !v) return; // sin voces en español: solo texto + grito
+      if (vs.length && !v) return;
       const u = new SpeechSynthesisUtterance(text); u.lang = 'es-ES'; u.pitch = 1.1; if (v) u.voice = v;
       s.cancel(); s.speak(u);
     } catch {}
@@ -291,12 +290,12 @@
   }
 
   /* ---------- Escáner (cámara + Gemini) ---------- */
-  const sc = { root: $('#scanner'), video: $('#cam'), cv: $('#cv'), msg: $('#scanMsg'), nokey: $('#noKey'), keyInput: $('#keyInput') };
+  const sc = { root: $('#scanner'), video: $('#cam'), cv: $('#cv'), msg: $('#scanMsg') };
   let stream = null, busy = false, camId = 0;
   const getKey = () => ls(KEY_LS);
   const setMsg = (t) => { sc.msg.textContent = t || ''; };
   const setBusy = (b, m) => { busy = b; sc.root.classList.toggle('is-busy', b); if (m !== undefined) setMsg(m); };
-  const primeSpeech = () => { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {} }; // desbloquea la voz en iOS
+  const primeSpeech = () => { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {} };
   const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 
   function stopCam() {
@@ -305,28 +304,17 @@
     stream = null; sc.video.srcObject = null;
   }
   function closeScanner() { stopCam(); setBusy(false, ''); sc.root.hidden = true; }
-  function showNoKey() { stopCam(); setMsg(''); sc.nokey.hidden = false; }
-  function saveKey() {
-    const k = sc.keyInput.value.trim(); if (!k) return;
-    try { localStorage.setItem(KEY_LS, k); } catch {}
-    if (!getKey()) return showToast('No se pudo guardar la clave');
-    sc.keyInput.value = ''; sc.nokey.hidden = true; startCam();
-  }
   async function startCam() {
     stopCam(); const my = ++camId; setMsg('Iniciando cámara…');
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw 0;
       const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-      if (my !== camId) return s.getTracks().forEach((t) => t.stop()); // cerrado o reiniciado mientras pedía permiso
+      if (my !== camId) return s.getTracks().forEach((t) => t.stop());
       stream = s; sc.video.srcObject = s; await sc.video.play().catch(() => {});
       setMsg('Encuadra la carta y pulsa Capturar');
     } catch { if (my === camId) setMsg('Cámara no disponible. Usa "Subir foto" o "Manual".'); }
   }
-  function openScanner() {
-    sc.root.hidden = false; setBusy(false, '');
-    if (!getKey()) return showNoKey();
-    sc.nokey.hidden = true; startCam();
-  }
+  function openScanner() { sc.root.hidden = false; setBusy(false, ''); startCam(); }
 
   const PROMPT = 'Identify the official Pokémon TCG card in this photo. Reply ONLY with JSON: {"found":boolean,"id":number|null,"name":string|null,"cardNum":string|null,"setTotal":number|null}. "id" is the National Pokédex number (1-1025) of the Pokémon on the card. "name" is the base species name in English, without any prefix or suffix such as EX, GX, V, VMAX, VSTAR, ex, Mega or Radiant. "cardNum" is the collector number printed in the bottom corner, only the part before the slash (e.g. "028" from 028/128, or "SV049", "TG05"), or null if it is not clearly legible. "setTotal" is the number after the slash (e.g. 128), or null. If no Pokémon card is visible or it cannot be identified, reply {"found":false,"id":null,"name":null,"cardNum":null,"setTotal":null}.';
   const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
@@ -359,7 +347,7 @@
     return ((await r.json()).models || [])
       .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent') && /flash/.test(m.name) && !/tts|image|live|audio|embedding|aqa|robotics|computer/.test(m.name))
       .map((m) => m.name.replace('models/', ''))
-      .sort((a, b) => ver(b) - ver(a) || /lite/.test(b) - /lite/.test(a)); // versión más alta primero; a igual versión, lite antes
+      .sort((a, b) => ver(b) - ver(a) || /lite/.test(b) - /lite/.test(a));
   }
   async function recognize(b64) {
     const tried = new Set(), fails = []; let queue = [ls(MODEL_LS), ...MODELS].filter(Boolean), listed = false, last;
@@ -367,14 +355,14 @@
     while (queue.length && Date.now() - t0 < 70000) {
       const m = queue.shift(); if (tried.has(m)) continue; tried.add(m);
       setMsg(`Analizando (${m})…`);
-      const c = new AbortController(), t = setTimeout(() => c.abort(), 20000);   // 20 s por intento
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 20000);
       try {
         const out = await gcall(m, b64, c.signal);
         try { localStorage.setItem(MODEL_LS, m); } catch {}
         return out;
       } catch (e) {
         last = e; fails.push(`${m}: ${e.name === 'AbortError' ? 'timeout' : e.status || 'error'}`); e.tried = fails;
-        if (!(e.name === 'AbortError' || [404, 429, 503].includes(e.status))) throw e;  // otros errores: no reintentar
+        if (!(e.name === 'AbortError' || [404, 429, 503].includes(e.status))) throw e;
         if (e.status === 404 && ls(MODEL_LS) === m) { try { localStorage.removeItem(MODEL_LS); } catch {} }
         if (!queue.length && !listed) {
           listed = true; setMsg('Buscando modelos disponibles…');
@@ -398,14 +386,14 @@
       const r = await recognize(b64), id = r && r.found ? Math.round(+r.id) : 0, nm = r && r.name ? norm(r.name) : '';
       const p = (id >= 1 && id <= 1025 && byId(id)) || (nm && state.all.find((x) => x.id <= 1025 && norm(x.name) === nm));
       if (!p) throw new Error('nf');
-            const num = r.cardNum ? String(r.cardNum).split('/')[0].trim() : '';
+      const num = r.cardNum ? String(r.cardNum).split('/')[0].trim() : '';
       const hint = num ? { cardNum: num, setTotal: +r.setTotal || null } : null;
       closeScanner();
       if (caught.has(p.id)) {
         showToast('¡Ya lo tenías registrado!');
-        if (hint) await Promise.race([findCard(p.id, hint).catch(() => {}), wait(4000)]); // actualiza la carta guardada antes de abrir
+        if (hint) await Promise.race([findCard(p.id, hint).catch(() => {}), wait(4000)]);
         openDetail(p.id);
-      } else { register(p); if (hint) findCard(p.id, hint).catch(() => {}); }               // en segundo plano
+      } else { register(p); if (hint) findCard(p.id, hint).catch(() => {}); }
     } catch (e) {
       setBusy(false, 'Encuadra la carta y pulsa Capturar'); sfx.error();
       if (e.message === 'nf') return showToast('No se reconoció la carta, intenta acercarla o mejorar la luz', 3500);
@@ -418,19 +406,16 @@
       else msg = m ? `Error: ${m}` : 'Error desconocido';
       if (e.tried && e.tried.length) msg += ` · Probados: ${e.tried.join(' | ')}`;
       showToast(msg, 7000);
-      if (e.status === 403 || (e.status === 400 && /api key/i.test(m))) showNoKey();
     }
   }
   function capture() {
     if (busy) return;
-    if (!getKey()) return showNoKey();
     const v = sc.video;
     if (!stream || !v.videoWidth) return showToast('La cámara aún no está lista');
     primeSpeech(); analyze(toJpeg(v, v.videoWidth, v.videoHeight));
   }
   function fromFile(f) {
     if (!f || busy) return;
-    if (!getKey()) return showNoKey();
     primeSpeech(); setBusy(true, 'Preparando foto…');
     const u = URL.createObjectURL(f), im = new Image();
     im.onload = () => { URL.revokeObjectURL(u); analyze(toJpeg(im, im.naturalWidth, im.naturalHeight)); };
@@ -438,6 +423,27 @@
     im.src = u;
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden && !sc.root.hidden) closeScanner(); });
+
+  /* ---------- Puerta de inicio: clave → empezar ---------- */
+  const gate = { root: $('#gate'), key: $('#gateKey'), startP: $('#gateStartP'), input: $('#gateKeyInput'), err: $('#gateErr'), extra: $('#gateKeyExtra') };
+  let editing = false;
+  function showPanel(which) {
+    gate.root.hidden = false; gate.key.hidden = which !== 'key'; gate.startP.hidden = which !== 'start';
+    if (which === 'key') { gate.input.value = ''; gate.err.textContent = ''; gate.extra.hidden = !editing; setTimeout(() => gate.input.focus(), 80); }
+  }
+  function gateStep() {
+    if (!getKey()) return showPanel('key');            // pantalla 1: solo si falta la clave
+    if (!Intro.isDone()) return showPanel('start');    // pantalla 2: antes de la primera intro
+    gate.root.hidden = true;                           // ya configurado: directo a la Pokédex
+  }
+  function saveGateKey() {
+    const k = gate.input.value.trim();
+    if (k.length < 10) { gate.err.textContent = 'Introduce una clave válida'; return; }
+    try { localStorage.setItem(KEY_LS, k); } catch {}
+    if (getKey() !== k) { gate.err.textContent = 'No se pudo guardar (¿modo privado?)'; return; }
+    if (editing) { editing = false; gate.root.hidden = true; return showToast('Clave actualizada'); }
+    gateStep();
+  }
 
   /* ---------- Eventos ---------- */
   el.lid.addEventListener('click', openDex);
@@ -450,8 +456,17 @@
   $('#shutter').addEventListener('click', capture);
   $('#file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; fromFile(f); });
   $('#manual').addEventListener('click', () => { closeScanner(); el.quick.hidden = false; setTimeout(() => el.quickInput.focus(), 80); });
-  $('#keySave').addEventListener('click', saveKey);
-  sc.keyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveKey(); });
+  $('#gateKeySave').addEventListener('click', saveGateKey);
+  gate.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveGateKey(); });
+  $('#gateStart').addEventListener('click', () => { gate.root.hidden = true; Intro.start(); });
+  $('#gateKeyCancel').addEventListener('click', () => { editing = false; gate.root.hidden = true; });
+  $('#gateKeyDel').addEventListener('click', () => { try { localStorage.removeItem(KEY_LS); } catch {} editing = false; showPanel('key'); });
+  { // ajustes ocultos: mantener pulsado 1,2 s el lente pequeño de la barra superior
+    const lens = document.querySelector('.lens--sm'); let lp;
+    lens.addEventListener('pointerdown', () => { lp = setTimeout(() => { editing = true; showPanel('key'); }, 1200); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => lens.addEventListener(ev, () => clearTimeout(lp)));
+    lens.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
   $('#quickGo').addEventListener('click', quickRegister);
   el.quickInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') quickRegister(); });
   document.querySelectorAll('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) m.hidden = true; }));
@@ -465,5 +480,5 @@
   });
 
   init();
-  if (!Intro.isDone()) Intro.start();
+  gateStep();
 })();
